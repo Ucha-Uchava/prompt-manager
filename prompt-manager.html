@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Manager</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1a1a1a;background:#f5f5f3;min-height:100vh}
+.app{padding:2rem;max-width:1000px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;gap:8px;flex-wrap:wrap}
+.title{font-size:20px;font-weight:500;letter-spacing:-0.3px}
+.top-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sync-status{font-size:12px;color:#888}
+.sync-status.ok{color:#1D9E75}.sync-status.err{color:#E24B4A}.sync-status.warn{color:#BA7517}
+.btn-primary{background:#1a1a1a;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn-primary:hover{background:#333}
+.btn-outline{background:transparent;border:1px solid #ddd;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;color:#555;font-family:inherit}
+.btn-outline:hover{background:#f0f0f0}
+.btn-google{background:#fff;border:1px solid #dadce0;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;color:#3c4043;display:flex;align-items:center;gap:8px;font-family:inherit}
+.btn-google:hover{background:#f8f9fa}
+.google-icon{width:16px;height:16px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1.5rem}
+.chip{border:1px solid #ddd;background:#fff;border-radius:20px;padding:5px 14px;font-size:12px;cursor:pointer;color:#666;transition:all .15s;font-family:inherit}
+.chip.active{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.chip:hover:not(.active){background:#f5f5f5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:#fff;border:1px solid #e8e8e8;border-radius:12px;padding:1.1rem 1.25rem;transition:border-color .15s;position:relative}
+.card:hover{border-color:#ccc}
+.card.archived{opacity:0.45}
+.card-tag{font-size:11px;font-weight:500;padding:3px 9px;border-radius:10px;display:inline-block;margin-bottom:8px}
+.card-title{font-size:14px;font-weight:500;margin-bottom:5px}
+.card-desc{font-size:12px;color:#888;line-height:1.5;margin-bottom:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-actions{display:flex;gap:6px;align-items:center}
+.btn-copy{background:#f5f5f3;border:1px solid #e8e8e8;border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;color:#1a1a1a;flex:1;font-family:inherit}
+.btn-copy:hover{border-color:#ccc}
+.btn-copy.copied{color:#1D9E75;border-color:#9FE1CB}
+.btn-icon{background:transparent;border:none;cursor:pointer;padding:5px;border-radius:6px;color:#aaa;font-size:15px;display:flex;align-items:center;font-family:inherit}
+.btn-icon:hover{background:#f5f5f5;color:#1a1a1a}
+.btn-icon.del:hover{color:#E24B4A}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:flex-start;justify-content:center;z-index:100;padding:2rem 1rem;overflow-y:auto}
+.modal{background:#fff;border-radius:14px;border:1px solid #e0e0e0;padding:1.75rem;width:100%;max-width:490px;margin:auto}
+.modal h2{font-size:16px;font-weight:500;margin-bottom:1.25rem}
+.field{margin-bottom:1rem}
+.field label{font-size:12px;color:#888;display:block;margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;border:1px solid #ddd;border-radius:8px;padding:9px 11px;font-size:13px;background:#fff;color:#1a1a1a;font-family:inherit;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#999}
+.field textarea{min-height:130px;resize:vertical}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem}
+.btn-cancel{background:transparent;border:1px solid #ddd;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;color:#888;font-family:inherit}
+.btn-save{background:#1a1a1a;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn-save:disabled{opacity:0.4;cursor:default}
+.empty{text-align:center;padding:3rem;color:#aaa;font-size:14px;grid-column:1/-1}
+.loader{text-align:center;padding:3rem;color:#aaa;font-size:13px;grid-column:1/-1}
+.notice{border-radius:8px;padding:11px 15px;font-size:12px;margin-bottom:1rem;line-height:1.6}
+.notice.info{background:#f5f5f3;border:1px solid #e8e8e8;color:#888}
+.notice.warn{background:#FAEEDA;border:1px solid #FAC775;color:#633806}
+.notice.err{background:#FCEBEB;border:1px solid #F7C1C1;color:#501313}
+.notice.ok{background:#E1F5EE;border:1px solid #9FE1CB;color:#085041}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <span class="title">Промпты</span>
+    <div class="top-right">
+      <span class="sync-status" id="sync-status">инициализация...</span>
+      <button class="btn-google" id="btn-auth" onclick="handleAuth()" style="display:none">
+        <svg class="google-icon" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Войти в Google
+      </button>
+      <button class="btn-outline" id="btn-signout" onclick="signOut()" style="display:none">Выйти</button>
+      <button class="btn-outline" onclick="loadFromSheet()">↻ Обновить</button>
+      <button class="btn-primary" onclick="openModal()">+ Новый</button>
+    </div>
+  </div>
+  <div class="notice info" id="notice-auth">Нажми «Войти в Google» для полного доступа (чтение + запись).</div>
+  <div class="notice" id="notice-msg" style="display:none"></div>
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"><div class="loader">Загрузка...</div></div>
+</div>
+
+<div class="modal-bg" id="modal" style="display:none">
+  <div class="modal">
+    <h2 id="modal-title">Новый промпт</h2>
+    <div class="field"><label>Название</label><input id="f-name" placeholder="Краткое название"></div>
+    <div class="field"><label>Описание</label><input id="f-desc" placeholder="Пара слов о назначении"></div>
+    <div class="field"><label>Категория</label>
+      <select id="f-cat">
+        <option>Копирайтинг</option><option>Анализ</option><option>Код</option>
+        <option>Дизайн</option><option>Архитектура</option><option>Email</option><option>Другое</option>
+      </select>
+    </div>
+    <div class="field"><label>Текст промпта</label><textarea id="f-prompt" placeholder="Вставьте полный текст промпта..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Отмена</button>
+      <button class="btn-save" id="btn-save" onclick="savePrompt()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const SHEET_ID  = '1bKSaQK1_DwIYf8gidUQW65Xm41JfRZp9JHdPq-vlwn4';
+const API_KEY   = 'AIzaSyDaZGiKtXhhBc0HvizpaIao3ch2SOlEM-o';
+const CLIENT_ID = '876427152972-1d55sg4ragip2atg0phktci1fiqh72r6.apps.googleusercontent.com';
+const SCOPE     = 'https://www.googleapis.com/auth/spreadsheets';
+const BASE      = 'https://sheets.googleapis.com/v4/spreadsheets';
+const RANGE     = 'Sheet1!A:F';
+
+const TAG_STYLES = {
+  'Копирайтинг':'background:#EEEDFE;color:#3C3489',
+  'Анализ':'background:#E1F5EE;color:#085041',
+  'Код':'background:#E6F1FB;color:#0C447C',
+  'Дизайн':'background:#FBEAF0;color:#72243E',
+  'Архитектура':'background:#FAECE7;color:#993C1D',
+  'Email':'background:#FAEEDA;color:#633806',
+  'Другое':'background:#f0f0ee;color:#555',
+};
+
+let prompts=[], editId=null, activeFilter='Все', accessToken=null, tokenClient=null;
+
+function setStatus(msg,type=''){const el=document.getElementById('sync-status');el.textContent=msg;el.className='sync-status '+type;}
+function showMsg(msg,type='info'){const el=document.getElementById('notice-msg');el.innerHTML=msg;el.className='notice '+type;el.style.display='block';if(type==='ok')setTimeout(()=>el.style.display='none',3000);}
+function hideMsg(){document.getElementById('notice-msg').style.display='none';}
+
+function initGsi(){
+  if(!window.google){setTimeout(initGsi,300);return;}
+  tokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:CLIENT_ID, scope:SCOPE,
+    callback:(resp)=>{
+      if(resp.error){showMsg('Ошибка авторизации: '+resp.error,'err');return;}
+      accessToken=resp.access_token;
+      document.getElementById('btn-auth').style.display='none';
+      document.getElementById('btn-signout').style.display='block';
+      document.getElementById('notice-auth').style.display='none';
+      setStatus('авторизован ✓','ok');
+      loadFromSheet();
+    }
+  });
+  document.getElementById('btn-auth').style.display='flex';
+  loadFromSheet();
+}
+
+function handleAuth(){if(!tokenClient){showMsg('Подожди секунду...','warn');return;}tokenClient.requestAccessToken();}
+function signOut(){if(accessToken)google.accounts.oauth2.revoke(accessToken,()=>{});accessToken=null;document.getElementById('btn-auth').style.display='flex';document.getElementById('btn-signout').style.display='none';document.getElementById('notice-auth').style.display='block';setStatus('вышел из аккаунта');}
+
+async function loadFromSheet(){
+  setStatus('загрузка...');
+  try{
+    const headers={};
+    if(accessToken)headers['Authorization']='Bearer '+accessToken;
+    const res=await fetch(`${BASE}/${SHEET_ID}/values/${RANGE}?key=${API_KEY}`,{headers});
+    if(!res.ok){
+      const err=await res.json().catch(()=>({}));
+      if(res.status===403){setStatus('нет доступа','err');showMsg('Открой доступ: «Поделиться» → «Все у кого есть ссылка» → «Читатель»','warn');}
+      else{setStatus('ошибка','err');showMsg('Ошибка: '+(err.error?.message||res.status),'err');}
+      return;
+    }
+    const data=await res.json(); const rows=data.values||[];
+    hideMsg();
+    if(rows.length<=1){
+      prompts=[];setStatus('таблица пуста');
+      showMsg('Добавь строку-заголовок в Sheet: <b>id | name | desc | cat | prompt | archived</b>','info');
+    } else {
+      const hdr=rows[0].map(h=>h.trim().toLowerCase());
+      const idx=k=>hdr.indexOf(k);
+      prompts=rows.slice(1).map(r=>({
+        id:r[idx('id')]||String(Date.now()+Math.random()),
+        name:r[idx('name')]||'',desc:r[idx('desc')]||'',
+        cat:r[idx('cat')]||'Другое',prompt:r[idx('prompt')]||'',
+        archived:(r[idx('archived')]||'').toLowerCase()==='true',
+      })).filter(p=>p.name);
+      setStatus('синхронизировано ✓','ok');
+    }
+    renderFilters();renderGrid();
+  }catch(e){setStatus('ошибка сети','err');showMsg('Не удалось подключиться.','err');}
+}
+
+async function writeAll(){
+  if(!accessToken)return false;
+  const values=[['id','name','desc','cat','prompt','archived'],...prompts.map(p=>[p.id,p.name,p.desc,p.cat,p.prompt,String(p.archived)])];
+  const res=await fetch(`${BASE}/${SHEET_ID}/values/${encodeURIComponent(RANGE)}?valueInputOption=RAW&key=${API_KEY}`,{
+    method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},
+    body:JSON.stringify({range:RANGE,majorDimension:'ROWS',values})
+  });
+  return res.ok;
+}
+
+async function appendOne(p){
+  if(!accessToken)return false;
+  const res=await fetch(`${BASE}/${SHEET_ID}/values/${encodeURIComponent(RANGE)}:append?insertDataOption=INSERT_ROWS&valueInputOption=RAW&key=${API_KEY}`,{
+    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},
+    body:JSON.stringify({range:RANGE,majorDimension:'ROWS',values:[[p.id,p.name,p.desc,p.cat,p.prompt,String(p.archived)]]})
+  });
+  return res.ok;
+}
+
+function getCategories(){return['Все','Архив',...new Set(prompts.filter(p=>!p.archived).map(p=>p.cat))];}
+function renderFilters(){document.getElementById('filters').innerHTML=getCategories().map(c=>`<button class="chip${activeFilter===c?' active':''}" onclick="setFilter('${c}')">${c}</button>`).join('');}
+function setFilter(c){activeFilter=c;renderFilters();renderGrid();}
+
+function renderGrid(){
+  const g=document.getElementById('grid');
+  let list=activeFilter==='Архив'?prompts.filter(p=>p.archived):activeFilter==='Все'?prompts.filter(p=>!p.archived):prompts.filter(p=>!p.archived&&p.cat===activeFilter);
+  if(!list.length){g.innerHTML='<div class="empty">Промптов нет</div>';return;}
+  g.innerHTML=list.map(p=>`
+    <div class="card${p.archived?' archived':''}">
+      <span class="card-tag" style="${TAG_STYLES[p.cat]||TAG_STYLES['Другое']}">${p.cat}</span>
+      <div class="card-title">${escH(p.name)}</div>
+      <div class="card-desc">${escH(p.desc||'—')}</div>
+      <div class="card-actions">
+        <button class="btn-copy" id="cp-${p.id}" onclick="copyPrompt('${p.id}')">Копировать</button>
+        <button class="btn-icon" title="Редактировать" onclick="openEdit('${p.id}')">✎</button>
+        <button class="btn-icon" title="${p.archived?'Восстановить':'Архивировать'}" onclick="toggleArchive('${p.id}')">⊘</button>
+        <button class="btn-icon del" title="Удалить" onclick="deletePrompt('${p.id}')">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function copyPrompt(id){
+  const p=prompts.find(x=>x.id===id);if(!p)return;
+  navigator.clipboard.writeText(p.prompt).catch(()=>{const ta=document.createElement('textarea');ta.value=p.prompt;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);});
+  const btn=document.getElementById('cp-'+id);btn.textContent='Скопировано ✓';btn.classList.add('copied');
+  setTimeout(()=>{btn.textContent='Копировать';btn.classList.remove('copied');},1800);
+}
+
+async function toggleArchive(id){
+  const p=prompts.find(x=>x.id===id);if(!p)return;
+  p.archived=!p.archived;renderFilters();renderGrid();
+  if(accessToken){setStatus('сохраняем...');const ok=await writeAll();setStatus(ok?'сохранено ✓':'ошибка',ok?'ok':'err');}
+  else setStatus('обновлено локально','warn');
+}
+
+async function deletePrompt(id){
+  prompts=prompts.filter(x=>x.id!==id);renderFilters();renderGrid();
+  if(accessToken){setStatus('сохраняем...');const ok=await writeAll();setStatus(ok?'удалено ✓':'ошибка',ok?'ok':'err');}
+  else setStatus('удалено локально','warn');
+}
+
+function openModal(){editId=null;document.getElementById('modal-title').textContent='Новый промпт';['f-name','f-desc','f-prompt'].forEach(id=>document.getElementById(id).value='');document.getElementById('f-cat').value='Другое';document.getElementById('modal').style.display='flex';}
+function openEdit(id){const p=prompts.find(x=>x.id===id);if(!p)return;editId=id;document.getElementById('modal-title').textContent='Редактировать';document.getElementById('f-name').value=p.name;document.getElementById('f-desc').value=p.desc;document.getElementById('f-cat').value=p.cat;document.getElementById('f-prompt').value=p.prompt;document.getElementById('modal').style.display='flex';}
+function closeModal(){document.getElementById('modal').style.display='none';}
+
+async function savePrompt(){
+  const name=document.getElementById('f-name').value.trim();
+  const desc=document.getElementById('f-desc').value.trim();
+  const cat=document.getElementById('f-cat').value;
+  const prompt=document.getElementById('f-prompt').value.trim();
+  if(!name||!prompt){showMsg('Заполни название и текст промпта','warn');return;}
+  const btn=document.getElementById('btn-save');btn.textContent='Сохраняем...';btn.disabled=true;
+  if(editId){
+    const p=prompts.find(x=>x.id===editId);if(p)Object.assign(p,{name,desc,cat,prompt});
+    if(accessToken){setStatus('сохраняем...');const ok=await writeAll();setStatus(ok?'сохранено ✓':'ошибка',ok?'ok':'err');}
+  } else {
+    const newP={id:'p'+Date.now(),name,desc,cat,prompt,archived:false};prompts.push(newP);
+    if(accessToken){setStatus('сохраняем...');const ok=await appendOne(newP);setStatus(ok?'сохранено ✓':'ошибка',ok?'ok':'err');}
+    else setStatus('добавлено локально','warn');
+  }
+  closeModal();renderFilters();renderGrid();btn.textContent='Сохранить';btn.disabled=false;
+}
+
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+window.addEventListener('load',()=>setTimeout(initGsi,500));
+</script>
+</body>
+</html>
